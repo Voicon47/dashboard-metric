@@ -152,16 +152,16 @@ export const LatencyRow = React.memo(function LatencyRow({
   const maxLat = ep.maxLatencyMs || Math.round(lat * 1.5);
   
   const color =
-    lat >= thresholds.latencyDegraded
+    lat >= thresholds.latency.degraded
       ? "text-red-600 dark:text-red-400"
-      : lat >= thresholds.latencyWarning
+      : lat >= thresholds.latency.warning
         ? "text-amber-600 dark:text-amber-400"
         : "text-slate-700 dark:text-slate-200";
 
   const maxColor = 
-    maxLat >= thresholds.latencyDegraded
+    maxLat >= thresholds.latency.degraded
       ? "text-red-600 dark:text-red-400"
-      : maxLat >= thresholds.latencyWarning
+      : maxLat >= thresholds.latency.warning
         ? "text-amber-600 dark:text-amber-400"
         : "text-slate-700 dark:text-slate-200";
 
@@ -244,7 +244,7 @@ export const Error5xxRow = React.memo(function Error5xxRow({
   const thresholds = useUIStore((state) => state.settings.thresholds);
   const err = ep.errorRate5xx ?? (ep as any).errorRate ?? 0;
   const hasError = err > 0;
-  const isDegraded = err >= thresholds.error5xxDegraded;
+  const isDegraded = err >= thresholds.error5xx.degraded;
   const count = Math.round((err / 100) * ep.totalRequests);
   const color = isDegraded ? "text-red-600 dark:text-red-400" : hasError ? "text-amber-600 dark:text-amber-400" : "text-slate-700 dark:text-slate-300";
 

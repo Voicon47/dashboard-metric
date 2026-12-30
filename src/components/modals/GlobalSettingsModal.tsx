@@ -11,6 +11,8 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { useUIStore } from "../../store/useUIStore";
+import { useServerStore } from "../../store/useServerStore";
+import { useAlertStore } from "../../store/useAlertStore";
 import { Settings } from "lucide-react";
 
 export function GlobalSettingsModal() {
@@ -19,41 +21,42 @@ export function GlobalSettingsModal() {
   const settings = useUIStore((state) => state.settings);
   const updateSettings = useUIStore((state) => state.updateSettings);
 
-  const [localThresholds, setLocalThresholds] = useState({
-    ...settings.thresholds,
-    queueWarning: settings.thresholds?.queueWarning ?? 50,
-    queueDegraded: settings.thresholds?.queueDegraded ?? 300,
-  });
+  const [localThresholds, setLocalThresholds] = useState(settings.thresholds);
 
   useEffect(() => {
     if (isOpen) {
-      setLocalThresholds({
-        ...settings.thresholds,
-        queueWarning: settings.thresholds?.queueWarning ?? 50,
-        queueDegraded: settings.thresholds?.queueDegraded ?? 300,
-      });
+      setLocalThresholds(settings.thresholds);
     }
   }, [isOpen, settings.thresholds]);
 
   const handleSave = () => {
     updateSettings({ ...settings, thresholds: localThresholds });
+    const servers = useServerStore.getState().servers;
+    if (servers.length > 0) {
+      useAlertStore.getState().evaluateAlerts(servers, localThresholds);
+    }
     closeModal("settings");
   };
 
-  const handleChange = (key: keyof typeof localThresholds, value: string) => {
+  const handleChange = (
+    key: keyof typeof settings.thresholds,
+    type: "warning" | "degraded",
+    value: string
+  ) => {
     const num = parseFloat(value);
     setLocalThresholds((prev) => ({
       ...prev,
-      [key]: isNaN(num) ? 0 : num,
+      [key]: {
+        ...prev[key],
+        [type]: isNaN(num) ? 0 : num,
+      },
     }));
   };
 
   const thresholdConfigs = [
     {
-      id: "cpu",
+      id: "cpu" as const,
       title: "CPU Threshold (%)",
-      warnKey: "cpuWarning" as const,
-      degKey: "cpuDegraded" as const,
       preview: (warn: number, deg: number) => (
         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
           &lt;{warn}% (Xanh) | &ge;{deg}% (Đỏ)
@@ -61,10 +64,8 @@ export function GlobalSettingsModal() {
       ),
     },
     {
-      id: "latency",
+      id: "latency" as const,
       title: "Latency Threshold (ms)",
-      warnKey: "latencyWarning" as const,
-      degKey: "latencyDegraded" as const,
       preview: (warn: number, deg: number) => (
         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
           &lt;{warn}ms (Xanh) | &ge;{deg}ms (Đỏ)
@@ -72,10 +73,8 @@ export function GlobalSettingsModal() {
       ),
     },
     {
-      id: "error5xx",
+      id: "error5xx" as const,
       title: "Error 5xx Threshold (%)",
-      warnKey: "error5xxWarning" as const,
-      degKey: "error5xxDegraded" as const,
       preview: (warn: number, deg: number) => (
         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
           &lt;{warn}% (Xanh) | &ge;{deg}% (Đỏ)
@@ -83,10 +82,8 @@ export function GlobalSettingsModal() {
       ),
     },
     {
-      id: "queue",
+      id: "queue" as const,
       title: "Queue Threshold",
-      warnKey: "queueWarning" as const,
-      degKey: "queueDegraded" as const,
       warnLabel: "Warning (Vàng / Cam)",
       preview: (warn: number, deg: number) => (
         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -124,8 +121,8 @@ export function GlobalSettingsModal() {
                 </h4>
                 {block.preview &&
                   block.preview(
-                    localThresholds[block.warnKey] ?? 0,
-                    localThresholds[block.degKey] ?? 0,
+                    localThresholds[block.id]?.warning ?? 0,
+                    localThresholds[block.id]?.degraded ?? 0,
                   )}
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -136,9 +133,9 @@ export function GlobalSettingsModal() {
                   <Input
                     type="number"
                     className="h-8 bg-white dark:bg-slate-900 font-mono"
-                    value={localThresholds[block.warnKey] ?? ""}
+                    value={localThresholds[block.id]?.warning ?? ""}
                     onChange={(e) =>
-                      handleChange(block.warnKey, e.target.value)
+                      handleChange(block.id, "warning", e.target.value)
                     }
                   />
                 </div>
@@ -149,8 +146,8 @@ export function GlobalSettingsModal() {
                   <Input
                     type="number"
                     className="h-8 bg-white dark:bg-slate-900 font-mono"
-                    value={localThresholds[block.degKey] ?? ""}
-                    onChange={(e) => handleChange(block.degKey, e.target.value)}
+                    value={localThresholds[block.id]?.degraded ?? ""}
+                    onChange={(e) => handleChange(block.id, "degraded", e.target.value)}
                   />
                 </div>
               </div>

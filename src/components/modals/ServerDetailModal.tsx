@@ -46,11 +46,13 @@ import {
 } from "../../utils/formatters";
 import { formatCompactNumber } from "../../utils/formatUtils";
 import { getMetricTextClass } from "../../utils/statusColor";
-import { LATENCY_THRESHOLD } from "../../constants";
+import { useUIStore } from "../../store/useUIStore";
 import type { Endpoint, ServerNode } from "../../types";
 import { cn } from "../../lib/utils";
 
 function EndpointRow({ endpoint }: { endpoint: Endpoint }) {
+  const thresholds = useUIStore((state) => state.settings.thresholds);
+  
   const methodVariant: Record<
     string,
     "get" | "post" | "put" | "patch" | "delete"
@@ -80,8 +82,8 @@ function EndpointRow({ endpoint }: { endpoint: Endpoint }) {
           "text-xs font-mono font-bold",
           getMetricTextClass(
             endpoint.latencyCurrentAvgMs,
-            LATENCY_THRESHOLD.warning,
-            LATENCY_THRESHOLD.critical,
+            thresholds.latency.warning,
+            thresholds.latency.degraded,
           ),
         )}
       >
@@ -96,7 +98,7 @@ function EndpointRow({ endpoint }: { endpoint: Endpoint }) {
       <TableCell
         className={cn(
           "text-xs font-mono",
-          getMetricTextClass(endpoint.errorRate5xx, 2, 5),
+          getMetricTextClass(endpoint.errorRate5xx, thresholds.error5xx.warning, thresholds.error5xx.degraded),
         )}
       >
         {endpoint.errorRate5xx.toFixed(2)}%
@@ -110,6 +112,7 @@ export function ServerDetailModal() {
   const modals = { detail: false };
   const server = null as ServerNode | null;
   const toast = useToast();
+  const thresholds = useUIStore((state) => state.settings.thresholds);
   const [pinging, setPinging] = useState(false);
 
   const onClose = () => dispatch({ type: "CLOSE_MODAL", payload: "detail" });
@@ -177,8 +180,8 @@ export function ServerDetailModal() {
                 value: formatMs(m.latencyCurrentAvgMs),
                 className: getMetricTextClass(
                   m.latencyCurrentAvgMs,
-                  LATENCY_THRESHOLD.warning,
-                  LATENCY_THRESHOLD.critical,
+                  thresholds.latency.warning,
+                  thresholds.latency.degraded,
                 ),
               },
               {

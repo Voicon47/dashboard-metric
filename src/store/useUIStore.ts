@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
+  ChartTimeRange,
   DashboardSettings,
   ModalState,
   TelemetryMatrixFilter,
@@ -28,6 +29,8 @@ export interface UIStoreState {
   matrixFilter: TelemetryMatrixFilter;
   columnsFilter: ServerColumnsFilter;
   visibleChartMetrics: string[];
+  chartTimeRange: ChartTimeRange;
+  isChartPaused: boolean;
 
   openModal: (modalName: keyof ModalState) => void;
   closeModal: (modalName: keyof ModalState) => void;
@@ -39,14 +42,18 @@ export interface UIStoreState {
   setMatrixFilter: (
     filter:
       | Partial<TelemetryMatrixFilter>
-      | ((prev: TelemetryMatrixFilter) => TelemetryMatrixFilter)
+      | ((prev: TelemetryMatrixFilter) => TelemetryMatrixFilter),
   ) => void;
   setColumnsFilter: (
     filter:
       | Partial<ServerColumnsFilter>
-      | ((prev: ServerColumnsFilter) => ServerColumnsFilter)
+      | ((prev: ServerColumnsFilter) => ServerColumnsFilter),
   ) => void;
-  setVisibleChartMetrics: (metrics: string[] | ((prev: string[]) => string[])) => void;
+  setVisibleChartMetrics: (
+    metrics: string[] | ((prev: string[]) => string[]),
+  ) => void;
+  setChartTimeRange: (range: ChartTimeRange) => void;
+  toggleChartPaused: () => void;
   resetMatrixFilter: () => void;
   resetColumnsFilter: () => void;
 }
@@ -59,6 +66,7 @@ export const useUIStore = create<UIStoreState>()(
         detail: false,
         prometheus: false,
         settings: false,
+        alerts: false,
       },
       editingNodeId: null,
       selectedNodeId: null,
@@ -67,19 +75,17 @@ export const useUIStore = create<UIStoreState>()(
       settings: {
         theme: "light",
         thresholds: {
-          cpuWarning: 60,
-          cpuDegraded: 85,
-          latencyWarning: 300,
-          latencyDegraded: 1000,
-          error5xxWarning: 1,
-          error5xxDegraded: 5,
-          queueWarning: 50,
-          queueDegraded: 300,
+          cpu: { warning: 60, degraded: 85 },
+          latency: { warning: 300, degraded: 1000 },
+          error5xx: { warning: 1, degraded: 5 },
+          queue: { warning: 50, degraded: 300 },
         },
       },
       matrixFilter: defaultMatrixFilter,
       columnsFilter: defaultColumnsFilter,
       visibleChartMetrics: ["cpu", "rps", "ram", "latency"],
+      chartTimeRange: "15m",
+      isChartPaused: false,
 
       openModal: (modalName) =>
         set((state) => ({
@@ -124,6 +130,10 @@ export const useUIStore = create<UIStoreState>()(
               : metrics,
         })),
 
+      setChartTimeRange: (range) => set({ chartTimeRange: range }),
+      toggleChartPaused: () =>
+        set((state) => ({ isChartPaused: !state.isChartPaused })),
+
       resetMatrixFilter: () => set({ matrixFilter: defaultMatrixFilter }),
       resetColumnsFilter: () => set({ columnsFilter: defaultColumnsFilter }),
     }),
@@ -132,6 +142,8 @@ export const useUIStore = create<UIStoreState>()(
       merge: (persistedState: any, currentState) => ({
         ...currentState,
         ...persistedState,
+        chartTimeRange:
+          persistedState?.chartTimeRange ?? currentState.chartTimeRange,
         settings: {
           ...currentState.settings,
           ...persistedState?.settings,
@@ -147,6 +159,7 @@ export const useUIStore = create<UIStoreState>()(
         matrixFilter: state.matrixFilter,
         columnsFilter: state.columnsFilter,
         visibleChartMetrics: state.visibleChartMetrics,
+        chartTimeRange: state.chartTimeRange,
         pollingInterval: state.pollingInterval,
       }),
     },

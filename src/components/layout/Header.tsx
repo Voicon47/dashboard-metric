@@ -14,6 +14,8 @@ import {
   Sun,
   Moon,
   Settings,
+  Bell,
+  BellRing,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -23,9 +25,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { POLLING_INTERVALS } from "../../constants";
+const POLLING_INTERVALS = [5, 10, 15, 30, 60];
 import { useUIStore } from "../../store/useUIStore";
 import { useServerStore } from "../../store/useServerStore";
+import { useAlertStore } from "../../store/useAlertStore";
 
 export function Header() {
   // Store bindings
@@ -37,6 +40,16 @@ export function Header() {
   const settings = useUIStore((state) => state.settings);
   const updateSettings = useUIStore((state) => state.updateSettings);
   const openModal = useUIStore((state) => state.openModal);
+  const activeAlerts = useAlertStore((state) => state.activeAlerts);
+  const alertHistory = useAlertStore((state) => state.alertHistory);
+
+  const criticalAlertCount = activeAlerts.filter(
+    (a) => a.severity === "critical",
+  ).length;
+  const activeAlertCount = activeAlerts.length;
+  const unreadHistoryCount = alertHistory.filter((a) => !a.isRead).length;
+  const bellBadgeCount =
+    activeAlertCount > 0 ? activeAlertCount : unreadHistoryCount;
 
   const theme = settings?.theme || "light";
   const [secondsAgo, setSecondsAgo] = useState(0);
@@ -228,7 +241,7 @@ export function Header() {
               <Clock className="h-3 w-3" />
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-slate-100 dark:bg-slate-800/80 my-1" />
-            {POLLING_INTERVALS.map((sec) => {
+            {POLLING_INTERVALS.map((sec: number) => {
               const isSelected = pollingInterval === sec;
               return (
                 <DropdownMenuItem
@@ -266,6 +279,45 @@ export function Header() {
           <span className="hidden sm:inline font-semibold">
             {isSyncing ? "Đang đồng bộ..." : "Đồng bộ"}
           </span>
+        </button>
+
+        {/* Alert Center Bell Button */}
+        <button
+          id="header-alerts-btn"
+          onClick={() => openModal("alerts")}
+          className="relative h-8 w-8 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700/60 transition-all duration-150 shadow-2xs group cursor-pointer active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          title={
+            activeAlertCount > 0
+              ? `Trung tâm cảnh báo (${activeAlertCount} đang diễn ra)`
+              : "Trung tâm cảnh báo"
+          }
+          aria-label="Mở trung tâm cảnh báo"
+        >
+          {activeAlertCount > 0 ? (
+            <BellRing
+              className={`h-3.5 w-3.5 ${
+                criticalAlertCount > 0
+                  ? "text-rose-500 dark:text-rose-400"
+                  : "text-amber-500 dark:text-amber-400"
+              }`}
+            />
+          ) : (
+            <Bell className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-100 transition-colors" />
+          )}
+
+          {bellBadgeCount > 0 && (
+            <span
+              className={`absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-mono font-bold text-white flex items-center justify-center shadow-xs ${
+                criticalAlertCount > 0
+                  ? "bg-rose-500 animate-pulse"
+                  : activeAlertCount > 0
+                    ? "bg-amber-500"
+                    : "bg-blue-500"
+              }`}
+            >
+              {bellBadgeCount > 99 ? "99+" : bellBadgeCount}
+            </span>
+          )}
         </button>
 
         {/* Settings Toggle */}

@@ -4,7 +4,7 @@
 // ============================================================
 
 import React, { useState, useEffect } from "react";
-import { Plus, Save, Server } from "lucide-react";
+import { Eye, EyeOff, Plus, Save, Server } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +24,8 @@ import {
   SelectValue,
 } from "../ui/select";
 import { useToast } from "../../hooks/useToast";
-import { REGIONS, ROLES } from "../../constants";
+const REGIONS = ['HCM', 'HN', 'SG', 'DAL', 'DN', 'US'] as const;
+const ROLES = ['primary', 'replica', 'edge', 'cdn'] as const;
 import type {
   ServerNode,
   ServerFormValues,
@@ -33,6 +34,7 @@ import type {
 } from "../../types";
 import { useUIStore } from "../../store/useUIStore";
 import { useServerStore } from "../../store/useServerStore";
+import { normalizeAccessToken } from "../../utils/tokenUtils";
 
 function generateId(): string {
   return `NODE-${Date.now().toString(36).toUpperCase()}`;
@@ -81,28 +83,34 @@ export function AddEditServerModal() {
     accessToken: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [showToken, setShowToken] = useState(false);
 
-  // Populate form when editing
+  // Populate form when modal opens or target node changes (avoid polling reset)
   useEffect(() => {
-    if (editingServer) {
+    const target = editingNodeId
+      ? useServerStore.getState().servers.find((s) => s.id === editingNodeId)
+      : undefined;
+    if (target) {
       setForm({
-        name: editingServer.name,
-        baseUrl: editingServer.baseUrl,
-        accessToken: editingServer.accessToken || "",
+        name: target.name,
+        baseUrl: target.baseUrl,
+        accessToken: target.accessToken || "",
       });
     } else {
       setForm({ name: "", baseUrl: "", accessToken: "" });
     }
+    setShowToken(false);
     setErrors({});
-  }, [editingServer, modals.addEdit]);
+  }, [editingNodeId, modals.addEdit]);
 
   const onClose = () => closeModal("addEdit");
 
   const validate = (): boolean => {
     const e: typeof errors = {};
-    if (!form.name.trim()) {
+    const trimmedName = form.name.trim();
+    if (!trimmedName) {
       e.name = "Vui lòng nhập tên Server Node";
-    } else if (!/^[a-zA-Z0-9-]{3,20}$/.test(form.name)) {
+    } else if (!/^[a-zA-Z0-9-]{3,20}$/.test(trimmedName)) {
       // Cho phép chữ hoa, chữ thường, số, dấu gạch ngang, từ 3-20 ký tự
       e.name =
         "Định dạng sai: Chỉ dùng chữ cái, số, dấu gạch ngang (VD: HCM-01)";
@@ -120,19 +128,24 @@ export function AddEditServerModal() {
       toast.saveError("Please fix the form errors.");
       return;
     }
+    const normalizedForm: ServerFormValues = {
+      name: form.name.trim(),
+      baseUrl: form.baseUrl.trim(),
+      accessToken: normalizeAccessToken(form.accessToken),
+    };
     if (isEditMode && editingServer) {
       ////Code edit
       const updatedServer = {
         ...editingServer,
-        ...form,
+        ...normalizedForm,
       };
       editServer(updatedServer);
-      toast.save(`Server "${form.name}" updated`);
+      toast.save(`Server "${normalizedForm.name}" updated`);
       closeModal("addEdit");
     } else {
-      const newNode = createNewNode(form);
+      const newNode = createNewNode(normalizedForm);
       addServer(newNode);
-      toast.save(`Server "${form.name}" added`);
+      toast.save(`Server "${normalizedForm.name}" added`);
       closeModal("addEdit");
     }
   };
@@ -168,7 +181,7 @@ export function AddEditServerModal() {
               </DialogTitle>
               <DialogDescription>
                 {isEditMode
-                  ? `Editing ${editingServer}`
+                  ? `Editing ${editingServer.name}`
                   : "Register a new server in the dashboard"}
               </DialogDescription>
             </div>
@@ -201,12 +214,29 @@ export function AddEditServerModal() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="field-accessToken">Access Token (Optional)</Label>
-            <Input
-              {...field("accessToken")}
-              type="password"
-              placeholder="Bearer token (if required)..."
-              className={`font-mono ${field("accessToken").className}`}
-            />
+            <div className="relative">
+              <Input
+                {...field("accessToken")}
+                type={showToken ? "text" : "password"}
+                placeholder="Paste 'Bearer eyJ...' hoặc chỉ token 'eyJ...'"
+                className={`font-mono pr-9 ${field("accessToken").className}`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowToken((prev) => !prev)}
+                aria-label={showToken ? "Ẩn token" : "Hiện token"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                {showToken ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Hỗ trợ dán cả &apos;Bearer &lt;token&gt;&apos; hoặc chỉ &apos;&lt;token&gt;&apos;.
+            </p>
           </div>
         </div>
         <DialogFooter className="p-4 border-t border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/50">

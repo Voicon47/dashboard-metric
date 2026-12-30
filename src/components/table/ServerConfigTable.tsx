@@ -35,6 +35,7 @@ import {
 import { useUIStore } from "../../store/useUIStore";
 import { useServerStore } from "../../store/useServerStore";
 import { serverApi } from "../../api/serverApi";
+import { normalizeAccessToken } from "../../utils/tokenUtils";
 import {
   Tooltip,
   TooltipTrigger,
@@ -93,8 +94,12 @@ export function ServerConfigTable({ className }: ServerConfigTableProps = {}) {
 
   const handleCopyToken = (node: ServerNode, e: React.MouseEvent) => {
     e.stopPropagation();
-    const token = node.accessToken || "token_prod_secret";
-    navigator.clipboard?.writeText(token);
+    const cleanToken = normalizeAccessToken(node.accessToken);
+    if (!cleanToken) {
+      toast.info(`Server ${node.name} chưa cấu hình Access Token`);
+      return;
+    }
+    navigator.clipboard?.writeText(cleanToken);
     setCopiedId(node.id);
     toast.copy(`Access token của ${node.name}`);
     setTimeout(() => setCopiedId(null), 2000);
@@ -107,8 +112,17 @@ export function ServerConfigTable({ className }: ServerConfigTableProps = {}) {
       const pingMs = await serverApi.ping(node.baseUrl, node.accessToken);
       toast.success(`Ping ${node.name} thành công (${pingMs}ms)`);
       updateNodeStatus(node.id, "online");
-    } catch {
-      toast.error(`Ping ${node.name} thất bại: Timeout hoặc Sai Token`);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        toast.error(
+          `Ping ${node.name} thất bại: Sai hoặc hết hạn Token (HTTP ${status})`
+        );
+      } else if (status) {
+        toast.error(`Ping ${node.name} thất bại (HTTP ${status})`);
+      } else {
+        toast.error(`Ping ${node.name} thất bại: Timeout, lỗi mạng hoặc CORS`);
+      }
     } finally {
       setPingingNodeId(null);
     }
@@ -145,8 +159,8 @@ export function ServerConfigTable({ className }: ServerConfigTableProps = {}) {
   const formatIndex = (idx: number) => String(idx + 1).padStart(2, "0");
 
   const formatTokenMask = (token?: string) => {
-    if (!token) return "••••7069";
-    const clean = token.trim();
+    const clean = normalizeAccessToken(token);
+    if (!clean) return "Chưa có";
     if (clean.length <= 4) return `••••${clean}`;
     return `••••${clean.slice(-4)}`;
   };
@@ -215,6 +229,7 @@ export function ServerConfigTable({ className }: ServerConfigTableProps = {}) {
               const port = extractPort(node.baseUrl);
               const isCopied = copiedId === node.id;
               const isPinging = pingingNodeId === node.id;
+              const hasToken = Boolean(normalizeAccessToken(node.accessToken));
 
               return (
                 <div
@@ -339,9 +354,11 @@ export function ServerConfigTable({ className }: ServerConfigTableProps = {}) {
                         {/* Token chip */}
                         <ServerTooltip
                           content={
-                            isCopied
-                              ? "Đã sao chép token vào bộ nhớ tạm!"
-                              : "Nhấp để sao chép Access Token"
+                            !hasToken
+                              ? "Chưa cấu hình Access Token"
+                              : isCopied
+                                ? "Đã sao chép token vào bộ nhớ tạm!"
+                                : "Nhấp để sao chép Access Token"
                           }
                         >
                           <button

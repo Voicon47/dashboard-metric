@@ -12,6 +12,8 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 
 export type Region = "HCM" | "HN" | "SG" | "DAL" | "DN" | "US";
 
+export type ChartTimeRange = "5m" | "15m" | "30m" | "1h" | "3h" | "6h" | "24h";
+
 // ─── Endpoint ─────────────────────────────────────────────────
 export interface Endpoint {
   id: string;
@@ -80,18 +82,21 @@ export interface ServerNode {
   totalEndpointsCount?: number;
   warningEndpointsCount?: number;
   queues?: QueueMetrics | null;
+  lastErrorStatus?: number;
+  lastErrorReason?: string;
 }
 
 // ─── Settings ─────────────────────────────────────────────────
+export interface ThresholdGroup {
+  warning: number;
+  degraded: number;
+}
+
 export interface ThresholdSettings {
-  cpuWarning: number;
-  cpuDegraded: number;
-  latencyWarning: number;
-  latencyDegraded: number;
-  error5xxWarning: number;
-  error5xxDegraded: number;
-  queueWarning: number;
-  queueDegraded: number;
+  cpu: ThresholdGroup;
+  latency: ThresholdGroup;
+  error5xx: ThresholdGroup;
+  queue: ThresholdGroup;
 }
 
 export interface DashboardSettings {
@@ -105,6 +110,7 @@ export interface ModalState {
   addEdit: boolean;
   prometheus: boolean;
   settings: boolean;
+  alerts: boolean;
 }
 
 // ─── Dashboard State ──────────────────────────────────────────
@@ -168,13 +174,49 @@ export interface ServerColumnsFilter {
 // Chart history
 
 export interface ServerDataPoint {
-  timestamp: number;       // timestamp dạng number 
-  totalRequest: number;
-  rps: number;
-  cpu: number;     // CPU %
-  ram: number;     // RAM GB
-  latency: number; // Latency ms
+  timestamp: number; // timestamp dạng number
+  totalRequest: number | null;
+  rps: number | null;
+  cpu: number | null; // CPU %
+  ram: number | null; // RAM GB
+  latency: number | null; // Latency ms
 }
 
 export type ServerHistories = Record<string, ServerDataPoint[]>;
+
+// ─── Alerts ───────────────────────────────────────────────────
+export type AlertSeverity = "critical" | "warning" | "info";
+
+export type AlertRuleType =
+  | "auth"
+  | "offline"
+  | "cpu"
+  | "latency"
+  | "error5xx"
+  | "queue"
+  | "queue_unavailable"
+  | "endpoints";
+
+export type AlertState = "active" | "resolved";
+
+export interface AlertItem {
+  id: string;
+  dedupKey: string;
+  serverId: string;
+  serverName: string;
+  ruleType: AlertRuleType;
+  severity: AlertSeverity;
+  state: AlertState;
+  title: string;
+  message: string;
+  metricValue?: number;
+  peakValue?: number;
+  threshold?: number;
+  unit?: string;
+  triggeredAt: number;
+  lastSeenAt: number;
+  resolvedAt?: number;
+  isRead: boolean;
+  acknowledged: boolean;
+}
 

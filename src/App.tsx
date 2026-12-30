@@ -12,6 +12,8 @@ import { ServerColumnsMatrix } from "./components/dashboard/ServerColumnsMatrix"
 import { ServerDetailModal } from "./components/modals/ServerDetailModal";
 import { AddEditServerModal } from "./components/modals/AddEditServerModal";
 import { GlobalSettingsModal } from "./components/modals/GlobalSettingsModal";
+import { AlertBanner } from "./components/dashboard/AlertBanner";
+import { AlertCenterPanel } from "./components/alerts/AlertCenterPanel";
 // import { PrometheusExporterModal } from "./components/modals/PrometheusExporterModal";
 import { Toaster } from "./components/ui/sonner";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -22,6 +24,7 @@ import {
 } from "./components/ui/resizable";
 import { useUIStore } from "./store/useUIStore";
 import { useServerStore } from "./store/useServerStore";
+import { flushHistoryPersist } from "./utils/historyStorage";
 import { serverApi } from "./api/serverApi";
 import { SystemOverviewChart } from "./components/charts/SystemOverviewChart";
 // ─── Responsive Desktop Hook ──────────────────────────────────
@@ -46,7 +49,25 @@ function DashboardApp() {
   const pollingInterval = useUIStore((state) => state.pollingInterval);
   const theme = useUIStore((state) => state.settings?.theme || "light");
   const forceSync = useServerStore((state) => state.forceSync);
+  const hydrateHistories = useServerStore((state) => state.hydrateHistories);
   const isDesktop = useIsDesktop(1024);
+
+  useEffect(() => {
+    void hydrateHistories();
+    const handlePageHide = () => flushHistoryPersist();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushHistoryPersist();
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      flushHistoryPersist();
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [hydrateHistories]);
 
   useEffect(() => {
     if (!pollingInterval || pollingInterval <= 0) return;
@@ -67,6 +88,7 @@ function DashboardApp() {
 
       {/* ─── Main Content ───────────────────────────────────── */}
       <main className="flex-1 w-full max-w-[1780px] mx-auto px-3 sm:px-5 py-3">
+        <AlertBanner />
         {/* Section 1 & 2: Resizable Horizontal Split (Desktop) / Stacked (Mobile/Tablet) */}
         <div className="mb-4">
           {isDesktop ? (
@@ -114,6 +136,7 @@ function DashboardApp() {
       <ServerDetailModal />
       <AddEditServerModal />
       <GlobalSettingsModal />
+      <AlertCenterPanel />
       {/* <PrometheusExporterModal /> */}
 
       {/* ─── Toast System ───────────────────────────────────── */}

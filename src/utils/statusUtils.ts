@@ -15,9 +15,9 @@ export function calculateServerStatus(
   const errorRate5xx = metrics.errorRate5xx ?? 0;
 
   if (
-    cpu >= thresholds.cpuDegraded ||
-    latency >= thresholds.latencyDegraded ||
-    errorRate5xx >= thresholds.error5xxDegraded
+    cpu >= thresholds.cpu.degraded ||
+    latency >= thresholds.latency.degraded ||
+    errorRate5xx >= thresholds.error5xx.degraded
   ) {
     return "degraded";
   }
@@ -35,7 +35,7 @@ export function isEndpointDegraded(
   thresholds: ThresholdSettings
 ): boolean {
   return (
-    errorRate5xx >= thresholds.error5xxDegraded ||
-    latencyMs >= thresholds.latencyDegraded
+    errorRate5xx >= thresholds.error5xx.degraded ||
+    latencyMs >= thresholds.latency.degraded
   );
 }

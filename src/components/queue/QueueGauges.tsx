@@ -118,8 +118,8 @@ export function QueueGauges({ queues, className }: QueueGaugesProps) {
 
   // Styling logic based on thresholds
   const settings = useUIStore((state) => state.settings);
-  const warningThreshold = settings.thresholds?.queueWarning ?? 50;
-  const degradedThreshold = settings.thresholds?.queueDegraded ?? 300;
+  const warningThreshold = settings.thresholds?.queue.warning ?? 50;
+  const degradedThreshold = settings.thresholds?.queue.degraded ?? 300;
 
   const { headerBg, borderColor } = getQueueTheme(
     total,

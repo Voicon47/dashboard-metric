@@ -1,12 +1,15 @@
 import * as React from "react"
 import { Toaster as Sonner } from "sonner"
+import { useUIStore } from "../../store/useUIStore"
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const theme = useUIStore((state) => state.settings?.theme || "light")
+
   return (
     <Sonner
-      theme="dark"
+      theme={theme}
       className="toaster group"
       position="bottom-right"
       richColors

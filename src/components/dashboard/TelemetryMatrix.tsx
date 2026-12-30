@@ -23,6 +23,7 @@ import type { ServerNode, MetricRowKey } from "../../types";
 import { useServerStore } from "../../store/useServerStore";
 import { useUIStore } from "../../store/useUIStore";
 import { MatrixFilterBar } from "../filters/MatrixFilterBar";
+import { MetricCell } from "../primitives/MetricCell";
 import { formatCompactNumber, formatExactNumber } from "../../utils/formatUtils";
 import { cn } from "../../lib/utils";
 import {
@@ -74,38 +75,14 @@ export function TelemetryMatrix({ className }: TelemetryMatrixProps = {}) {
       key: "cpuPercent",
       label: "CPU Usage (%)",
       icon: <Cpu className="w-3.5 h-3.5 text-emerald-500 shrink-0" />,
-      renderValue: (node) => {
-        if (node.status === "offline")
-          return <span className="text-slate-500 font-mono text-sm">—</span>;
-        const cpu = node.metrics.cpuPercent;
-        const color = getMetricStatusColor(cpu, thresholds.cpuWarning, thresholds.cpuDegraded);
-        return (
-          <span
-            className={`font-mono font-extrabold text-xs sm:text-sm tracking-tight ${color}`}
-          >
-            {cpu.toFixed(1)}%
-          </span>
-        );
-      },
+      renderValue: (node) => <MetricCell type="cpu" server={node} layout="matrix" />,
     },
     // 2. RAM Usage (GB)
     {
       key: "ramGB",
       label: "RAM Usage (GB)",
       icon: <HardDrive className="w-3.5 h-3.5 text-indigo-500 shrink-0" />,
-      renderValue: (node) => {
-        if (node.status === "offline")
-          return <span className="text-slate-500 font-mono text-sm">—</span>;
-
-        const gb = (node.metrics.ramGB ?? 0);
-        const colorClass = getRamColor(gb);
-
-        return (
-          <span className={`font-mono font-bold text-xs sm:text-sm tracking-tight ${colorClass}`}>
-            {gb.toFixed(1)} GB
-          </span>
-        );
-      },
+      renderValue: (node) => <MetricCell type="ram" server={node} layout="matrix" />,
     },
     // 3. Heap RAM (MB)
     {
@@ -156,24 +133,7 @@ export function TelemetryMatrix({ className }: TelemetryMatrixProps = {}) {
       key: "rps",
       label: "Ingest / Total RPS",
       icon: <Activity className="w-3.5 h-3.5 text-cyan-500 shrink-0" />,
-      renderValue: (node) => {
-        if (node.status === "offline")
-          return <span className="font-mono text-xs sm:text-sm text-slate-400 dark:text-slate-500">—</span>;
-        const rps = node.metrics.rps ?? 0;
-        const colorClass = getRpsColor(rps);
-        return (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className={`font-mono font-bold text-xs sm:text-sm tracking-tight cursor-help border-b border-dashed border-slate-300 dark:border-slate-600 ${colorClass}`}>
-                {formatCompactNumber(rps)}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent className="font-mono text-xs">
-              {formatExactNumber(rps)} req/s
-            </TooltipContent>
-          </Tooltip>
-        );
-      },
+      renderValue: (node) => <MetricCell type="rps" server={node} layout="matrix" />,
     },
     // 6. Latency (Avg/Min/Max)
     {
@@ -186,7 +146,7 @@ export function TelemetryMatrix({ className }: TelemetryMatrixProps = {}) {
         const avg = node.metrics.latencyCurrentAvgMs ?? 0;
         const min = node.metrics.minLatencyMs ?? avg;
         const max = node.metrics.maxLatencyMs ?? avg;
-        const color = getMetricStatusColor(avg, thresholds.latencyWarning, thresholds.latencyDegraded);
+        const color = getMetricStatusColor(avg, thresholds.latency.warning, thresholds.latency.degraded);
         const displayMax = max >= 10000 ? formatCompactNumber(max) : max.toFixed(1);
         return (
           <Tooltip>
@@ -263,23 +223,7 @@ export function TelemetryMatrix({ className }: TelemetryMatrixProps = {}) {
       key: "errorRate5xx",
       label: "5xx Error Rate (%)",
       icon: <AlertOctagon className="w-3.5 h-3.5 text-rose-500 shrink-0" />,
-      renderValue: (node) => {
-        if (node.status === "offline")
-          return <span className="text-slate-500 font-mono text-sm">—</span>;
-        const err = node.metrics.errorRate5xx ?? 0;
-        const count = node.metrics.errorCount5xx ?? 0;
-        const color = getMetricStatusColor(err, thresholds.error5xxWarning, thresholds.error5xxDegraded);
-        return (
-          <span
-            className={`font-mono font-extrabold text-xs sm:text-sm tracking-tight ${color}`}
-          >
-            {err.toFixed(2)}%{" "}
-            <span className="font-normal text-[11px] opacity-80">
-              ({count})
-            </span>
-          </span>
-        );
-      },
+      renderValue: (node) => <MetricCell type="5xx" server={node} layout="matrix" />,
     },
     // 10. Total Queue
     {
@@ -301,7 +245,7 @@ export function TelemetryMatrix({ className }: TelemetryMatrixProps = {}) {
           (q.EventAI || 0) +
           (q.AIConfig || 0);
 
-        const colorClass = getMetricStatusColor(total, thresholds.queueWarning, thresholds.queueDegraded);
+        const colorClass = getMetricStatusColor(total, thresholds.queue.warning, thresholds.queue.degraded);
 
         return (
           <Tooltip>

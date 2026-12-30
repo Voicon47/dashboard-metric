@@ -1,9 +1,14 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Highcharts from "highcharts";
 import HighchartsReact from "highcharts-react-official";
 import { useServerStore } from "../../store/useServerStore";
-import type { ServerNode } from "../../types";
+import type { ChartTimeRange, ServerHistories, ServerNode } from "../../types";
 import { MetricKey, METRIC_CONFIG, SERIES_COLORS } from "../../constants/chartConfig";
+import {
+  downsampleSeries,
+  getChartTimeRangeConfig,
+  MAX_RENDER_POINTS,
+} from "../../utils/chartHistoryUtils";
 
 // ─── Cấu hình Highcharts dùng múi giờ local (thay vì UTC mặc định)
 Highcharts.setOptions({
@@ -15,6 +20,8 @@ Highcharts.setOptions({
 interface MetricChartProps {
   metricKey: MetricKey;
   servers: ServerNode[];
+  timeRange: ChartTimeRange;
+  isPaused: boolean;
   isDark: boolean;
   textColor: string;
   gridLineColor: string;
@@ -25,25 +32,62 @@ export const MetricChart: React.FC<MetricChartProps> = React.memo(
   ({
     metricKey,
     servers,
+    timeRange,
+    isPaused,
     isDark,
     textColor,
     gridLineColor,
     bgColor,
   }) => {
     // Tách việc lấy history vào bên trong để tránh render lại toàn bộ component cha
-    const histories = useServerStore((state) => state.serverHistories);
+    const liveHistories = useServerStore((state) => state.serverHistories);
+    const [pausedSnapshot, setPausedSnapshot] = useState<{
+      histories: ServerHistories;
+      referenceNow: number;
+    } | null>(null);
+
+    useEffect(() => {
+      if (isPaused) {
+        setPausedSnapshot((prev) =>
+          prev ?? {
+            histories: useServerStore.getState().serverHistories,
+            referenceNow: Date.now(),
+          },
+        );
+      } else {
+        setPausedSnapshot(null);
+      }
+    }, [isPaused]);
+
+    const effectiveHistories = pausedSnapshot
+      ? pausedSnapshot.histories
+      : liveHistories;
     const metricConf = METRIC_CONFIG[metricKey];
+    const rangeConfig = getChartTimeRangeConfig(timeRange);
 
     const options: Highcharts.Options = useMemo(() => {
+      const referenceNow = pausedSnapshot
+        ? pausedSnapshot.referenceNow
+        : Date.now();
+      const minTs = referenceNow - rangeConfig.ms;
+
       const series: Highcharts.SeriesSplineOptions[] = servers.map(
         (server, idx) => {
-          const history = histories[server.id] ?? [];
+          const history = effectiveHistories[server.id] ?? [];
+          const filtered: Array<[number, number | null]> = [];
+          for (const pt of history) {
+            if (pt.timestamp >= minTs && pt.timestamp <= referenceNow) {
+              filtered.push([pt.timestamp, pt[metricKey]]);
+            }
+          }
+          const sampled = downsampleSeries(filtered, MAX_RENDER_POINTS);
+
           return {
             type: "spline",
             name: server.name,
             color: SERIES_COLORS[idx % SERIES_COLORS.length],
             lineWidth: 2,
-            data: history.map((pt) => [pt.timestamp, pt[metricKey]]),
+            data: sampled,
             marker: {
               enabled: false,
               states: { hover: { enabled: true, radius: 4 } },
@@ -57,7 +101,8 @@ export const MetricChart: React.FC<MetricChartProps> = React.memo(
           type: "spline",
           backgroundColor: bgColor,
           style: { fontFamily: "inherit" },
-          animation: { duration: 300 },
+          animation: false,
+          zooming: { type: "x" },
           height: 280,
         },
         title: {
@@ -67,7 +112,10 @@ export const MetricChart: React.FC<MetricChartProps> = React.memo(
         credits: { enabled: false },
         xAxis: {
           type: "datetime",
-          labels: { style: { color: textColor }, format: "{value:%H:%M:%S}" },
+          labels: {
+            style: { color: textColor },
+            format: rangeConfig.xAxisFormat,
+          },
           lineColor: gridLineColor,
           tickColor: gridLineColor,
         },
@@ -86,7 +134,7 @@ export const MetricChart: React.FC<MetricChartProps> = React.memo(
         },
         tooltip: {
           shared: true,
-          xDateFormat: "%H:%M:%S",
+          xDateFormat: rangeConfig.tooltipFormat,
           valueSuffix: ` ${metricConf.unit}`,
           backgroundColor: isDark
             ? "rgba(15,23,42,0.92)"
@@ -105,8 +153,10 @@ export const MetricChart: React.FC<MetricChartProps> = React.memo(
       };
     }, [
       servers,
-      histories,
+      effectiveHistories,
+      pausedSnapshot,
       metricKey,
+      rangeConfig,
       isDark,
       bgColor,
       textColor,

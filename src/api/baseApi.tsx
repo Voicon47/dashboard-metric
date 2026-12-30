@@ -1,22 +1,23 @@
-// function getMainDomain(url: string) {
-//   const parts = url
-//     .replace(/^https?:\/\//, '')
-//     .split('/')[0]
-//     .split('.');
-//   if (parts.length > 2) {
-//     return parts.slice(-2).join('.');
-//   }
-//   return url;
-// }
 import axios, { AxiosResponse, AxiosError } from "axios";
-export const GetHeader = (token?: string) => {
+import { buildAuthorizationHeader } from "../utils/tokenUtils";
+
+export const GetHeader = (
+  token?: string,
+  options?: { includeContentType?: boolean },
+): Record<string, string> => {
   const headers: Record<string, string> = {
-    "content-type": "application/json; charset=utf-8",
+    Accept: "application/json, text/plain, */*",
   };
-  if (token) {
-    headers["token"] = token;
-    headers["Authorization"] = `Bearer ${token}`;
+
+  if (options?.includeContentType) {
+    headers["Content-Type"] = "application/json; charset=utf-8";
   }
+
+  const authorization = buildAuthorizationHeader(token);
+  if (authorization) {
+    headers["Authorization"] = authorization;
+  }
+
   return headers;
 };
 
@@ -40,7 +41,7 @@ interface IApiService {
   ) => Promise<AxiosResponse<any> | any>;
   POST: (
     url: string,
-    data: string,
+    data: unknown,
     token?: string,
     timeout?: number,
   ) => Promise<AxiosResponse<any> | any>;
@@ -57,7 +58,7 @@ const ApiService: IApiService = {
   POST: (url: string, data: any, token?: string, timeout?: number) => {
     return axios
       .post(url, data, {
-        headers: GetHeader(token),
+        headers: GetHeader(token, { includeContentType: true }),
         timeout: timeout,
       })
       .catch(HandleError);
